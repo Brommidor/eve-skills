@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EVE Skill-Reader</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0e14;
+    --panel:#111722;
+    --panel2:#161e2c;
+    --line:#243044;
+    --text:#cfd8e3;
+    --dim:#7a8699;
+    --amber:#e8a33d;
+    --amber-soft:#e8a33d33;
+    --cyan:#5ec6d8;
+    --good:#6fbf73;
+    --bad:#d86a5e;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--bg);
+    background-image:radial-gradient(ellipse 80% 50% at 50% -10%, #16233a 0%, transparent 60%);
+    color:var(--text);
+    font-family:'IBM Plex Sans',sans-serif;
+    min-height:100vh;
+    padding:24px 16px 60px;
+  }
+  .wrap{max-width:860px;margin:0 auto}
+  h1{
+    font-family:'Rajdhani',sans-serif;
+    font-weight:700;font-size:26px;letter-spacing:.12em;text-transform:uppercase;
+    color:#fff;
+  }
+  h1 .tag{color:var(--amber)}
+  .sub{color:var(--dim);font-size:14px;margin:4px 0 24px}
+  .card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-top:2px solid var(--amber);
+    padding:20px;
+    margin-bottom:18px;
+  }
+  .card h2{
+    font-family:'Rajdhani',sans-serif;font-weight:600;font-size:16px;
+    letter-spacing:.1em;text-transform:uppercase;color:var(--amber);
+    margin-bottom:12px;
+  }
+  label{display:block;font-size:13px;color:var(--dim);margin-bottom:6px}
+  input[type=text]{
+    width:100%;padding:10px 12px;
+    background:var(--bg);border:1px solid var(--line);color:var(--text);
+    font-family:'IBM Plex Mono',monospace;font-size:14px;
+  }
+  input[type=text]:focus{outline:2px solid var(--amber-soft);border-color:var(--amber)}
+  button{
+    font-family:'Rajdhani',sans-serif;font-weight:600;font-size:15px;
+    letter-spacing:.08em;text-transform:uppercase;
+    padding:10px 22px;cursor:pointer;
+    background:var(--amber);color:#0a0e14;border:none;
+    margin-top:12px;
+  }
+  button:hover{filter:brightness(1.1)}
+  button.ghost{background:transparent;color:var(--amber);border:1px solid var(--amber)}
+  button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  button:disabled{opacity:.4;cursor:default}
+  code,.mono{font-family:'IBM Plex Mono',monospace;font-size:13px}
+  .cb{
+    display:flex;gap:8px;align-items:center;flex-wrap:wrap;
+    background:var(--bg);border:1px dashed var(--line);padding:8px 12px;margin-top:6px;
+  }
+  .cb code{color:var(--cyan);word-break:break-all}
+  ol{margin:8px 0 0 20px;font-size:14px;line-height:1.7}
+  ol a{color:var(--cyan)}
+  .status{font-size:14px;color:var(--dim);margin-top:10px;min-height:20px}
+  .status.err{color:var(--bad)}
+  .status.ok{color:var(--good)}
+  .charbar{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+  .charname{font-family:'Rajdhani',sans-serif;font-size:22px;font-weight:700;color:#fff;letter-spacing:.05em}
+  .sp{color:var(--cyan);font-family:'IBM Plex Mono',monospace;font-size:14px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{
+    text-align:left;padding:6px 8px;color:var(--dim);font-weight:500;
+    border-bottom:1px solid var(--line);font-size:12px;text-transform:uppercase;letter-spacing:.06em;
+  }
+  td{padding:5px 8px;border-bottom:1px solid #1a2333}
+  td.num{text-align:right;font-family:'IBM Plex Mono',monospace}
+  .lvl{color:var(--amber);font-family:'IBM Plex Mono',monospace;letter-spacing:2px}
+  .btnrow{display:flex;gap:12px;flex-wrap:wrap}
+  .hidden{display:none}
+  .queue-empty{color:var(--dim);font-size:14px}
+  details{margin-top:14px}
+  summary{cursor:pointer;color:var(--cyan);font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>EVE <span class="tag">//</span> Skill-Reader</h1>
+  <p class="sub">Liest Skills &amp; Skillqueue per ESI aus – read-only, läuft komplett im Browser.</p>
+
+  <!-- SETUP -->
+  <div class="card" id="setupCard">
+    <h2>1 · Setup</h2>
+    <ol>
+      <li>Auf <a href="https://developers.eveonline.com" target="_blank" rel="noopener">developers.eveonline.com</a> einloggen → <b>Applications</b> → <b>Create New Application</b></li>
+      <li>Connection Type: <b>Authentication &amp; API Access</b></li>
+      <li>Scopes auswählen: <code>esi-skills.read_skills.v1</code> und <code>esi-skills.read_skillqueue.v1</code></li>
+      <li>Callback URL <b>exakt</b> diese hier eintragen:</li>
+    </ol>
+    <div class="cb"><code id="cbUrl"></code><button class="ghost" style="margin:0;padding:4px 12px;font-size:12px" onclick="copyCb()">Kopieren</button></div>
+    <div style="margin-top:16px">
+      <label for="clientId">Client-ID der App (wird lokal gespeichert)</label>
+      <input type="text" id="clientId" placeholder="z. B. a1b2c3d4e5f6...">
+    </div>
+    <button onclick="login()">Mit EVE einloggen</button>
+    <div class="status" id="setupStatus"></div>
+  </div>
+
+  <!-- RESULT -->
+  <div class="card hidden" id="resultCard">
+    <h2>2 · Charakterdaten</h2>
+    <div class="charbar">
+      <span class="charname" id="charName">–</span>
+      <span class="sp" id="totalSp"></span>
+    </div>
+    <div class="btnrow">
+      <button onclick="copyJson()">JSON kopieren</button>
+      <button class="ghost" onclick="downloadJson()">JSON herunterladen</button>
+    </div>
+    <div class="status ok" id="copyStatus"></div>
+    <details open>
+      <summary>Skillqueue</summary>
+      <div id="queueBox" style="margin-top:8px"></div>
+    </details>
+    <details>
+      <summary>Alle Skills</summary>
+      <div id="skillBox" style="margin-top:8px"></div>
+    </details>
+  </div>
+
+  <div class="status" id="mainStatus"></div>
+</div>
+
+<script>
+const SSO_AUTH = "https://login.eveonline.com/v2/oauth/authorize";
+const SSO_TOKEN = "https://login.eveonline.com/v2/oauth/token";
+const ESI = "https://esi.evetech.net/latest";
+const SCOPES = "esi-skills.read_skills.v1 esi-skills.read_skillqueue.v1";
+const REDIRECT = location.origin + location.pathname;
+
+let exportData = null;
+
+document.getElementById("cbUrl").textContent = REDIRECT;
+document.getElementById("clientId").value = localStorage.getItem("eve_client_id") || "";
+
+function copyCb(){
+  navigator.clipboard.writeText(REDIRECT);
+}
+
+function setStatus(id, msg, cls){
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.className = "status" + (cls ? " " + cls : "");
+}
+
+function b64url(buf){
+  return btoa(String.fromCharCode(...new Uint8Array(buf)))
+    .replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+
+async function login(){
+  const cid = document.getElementById("clientId").value.trim();
+  if(!cid){ setStatus("setupStatus","Bitte Client-ID eintragen.","err"); return; }
+  localStorage.setItem("eve_client_id", cid);
+
+  const verifierBytes = crypto.getRandomValues(new Uint8Array(32));
+  const verifier = b64url(verifierBytes.buffer);
+  const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  const state = b64url(crypto.getRandomValues(new Uint8Array(12)).buffer);
+  sessionStorage.setItem("pkce_verifier", verifier);
+  sessionStorage.setItem("oauth_state", state);
+
+  const p = new URLSearchParams({
+    response_type: "code",
+    redirect_uri: REDIRECT,
+    client_id: cid,
+    scope: SCOPES,
+    code_challenge: challenge,
+    code_challenge_method: "S256",
+    state: state
+  });
+  location.href = SSO_AUTH + "?" + p.toString();
+}
+
+async function esiGet(path, token){
+  const r = await fetch(ESI + path, { headers: { "Authorization": "Bearer " + token }});
+  if(!r.ok) throw new Error("ESI " + path + " → HTTP " + r.status);
+  return r.json();
+}
+
+async function resolveNames(ids){
+  const map = {};
+  for(let i = 0; i < ids.length; i += 1000){
+    const chunk = ids.slice(i, i + 1000);
+    const r = await fetch(ESI + "/universe/names/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(chunk)
+    });
+    if(!r.ok) throw new Error("Namensauflösung fehlgeschlagen (HTTP " + r.status + ")");
+    (await r.json()).forEach(e => map[e.id] = e.name);
+  }
+  return map;
+}
+
+function fmt(n){ return n.toLocaleString("de-DE"); }
+function roman(n){ return ["0","I","II","III","IV","V"][n] || n; }
+
+async function handleCallback(){
+  const q = new URLSearchParams(location.search);
+  if(!q.get("code")) return;
+
+  history.replaceState(null, "", REDIRECT); // Code aus URL entfernen
+  const code = q.get("code");
+  const state = q.get("state");
+  if(state !== sessionStorage.getItem("oauth_state")){
+    setStatus("mainStatus","State-Prüfung fehlgeschlagen – bitte Login erneut starten.","err");
+    return;
+  }
+  const verifier = sessionStorage.getItem("pkce_verifier");
+  const cid = localStorage.getItem("eve_client_id");
+  setStatus("mainStatus","Token wird geholt …");
+
+  try{
+    const tr = await fetch(SSO_TOKEN, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        code: code,
+        client_id: cid,
+        code_verifier: verifier
+      })
+    });
+    if(!tr.ok) throw new Error("Token-Abruf fehlgeschlagen (HTTP " + tr.status + ")");
+    const tok = await tr.json();
+    const token = tok.access_token;
+
+    // Charakter-ID aus JWT
+    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));
+    const charId = payload.sub.split(":")[2];
+    const charName = payload.name;
+
+    setStatus("mainStatus","Skills werden geladen …");
+    const [skills, queue] = await Promise.all([
+      esiGet(`/characters/${charId}/skills/`, token),
+      esiGet(`/characters/${charId}/skillqueue/`, token)
+    ]);
+
+    setStatus("mainStatus","Skillnamen werden aufgelöst …");
+    const ids = [...new Set([
+      ...skills.skills.map(s => s.skill_id),
+      ...queue.map(s => s.skill_id)
+    ])];
+    const names = await resolveNames(ids);
+
+    const skillList = skills.skills.map(s => ({
+      name: names[s.skill_id] || String(s.skill_id),
+      level: s.trained_skill_level,
+      active_level: s.active_skill_level,
+      sp: s.skillpoints_in_skill
+    })).sort((a,b) => a.name.localeCompare(b.name,"de"));
+
+    const queueList = queue
+      .sort((a,b) => a.queue_position - b.queue_position)
+      .map(s => ({
+        name: names[s.skill_id] || String(s.skill_id),
+        target_level: s.finished_level,
+        finish: s.finish_date || null
+      }));
+
+    exportData = {
+      character: charName,
+      exported: new Date().toISOString(),
+      total_sp: skills.total_sp,
+      unallocated_sp: skills.unallocated_sp || 0,
+      skill_count: skillList.length,
+      skillqueue: queueList,
+      skills: skillList
+    };
+
+    render(exportData);
+    setStatus("mainStatus","");
+  }catch(e){
+    setStatus("mainStatus","Fehler: " + e.message,"err");
+  }
+}
+
+function render(d){
+  document.getElementById("setupCard").classList.add("hidden");
+  document.getElementById("resultCard").classList.remove("hidden");
+  document.getElementById("charName").textContent = d.character;
+  document.getElementById("totalSp").textContent =
+    fmt(d.total_sp) + " SP" + (d.unallocated_sp ? " · " + fmt(d.unallocated_sp) + " frei" : "");
+
+  const qb = document.getElementById("queueBox");
+  if(d.skillqueue.length === 0){
+    qb.innerHTML = '<p class="queue-empty">Skillqueue ist leer.</p>';
+  } else {
+    qb.innerHTML = "<table><tr><th>#</th><th>Skill</th><th>Ziel</th><th>Fertig</th></tr>" +
+      d.skillqueue.map((s,i) =>
+        `<tr><td class="num">${i+1}</td><td>${s.name}</td><td class="lvl">${roman(s.target_level)}</td>` +
+        `<td>${s.finish ? new Date(s.finish).toLocaleString("de-DE",{dateStyle:"short",timeStyle:"short"}) : "pausiert"}</td></tr>`
+      ).join("") + "</table>";
+  }
+
+  document.getElementById("skillBox").innerHTML =
+    "<table><tr><th>Skill</th><th>Level</th><th style='text-align:right'>SP</th></tr>" +
+    d.skills.map(s =>
+      `<tr><td>${s.name}</td><td class="lvl">${roman(s.level)}</td><td class="num">${fmt(s.sp)}</td></tr>`
+    ).join("") + "</table>";
+}
+
+function copyJson(){
+  if(!exportData) return;
+  navigator.clipboard.writeText(JSON.stringify(exportData, null, 1))
+    .then(() => setStatus("copyStatus","Kopiert – einfach im Chat einfügen.","ok"));
+}
+
+function downloadJson(){
+  if(!exportData) return;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(exportData, null, 1)], {type:"application/json"}));
+  a.download = "eve_skills_" + exportData.character.replace(/\s+/g,"_") + ".json";
+  a.click();
+}
+
+handleCallback();
+</script>
+</body>
+</html>
